@@ -34,13 +34,29 @@ EMOJI = "\U0001f972"
 OUTPUT_PATHS = (Path("/output/entry.txt"), Path("output/entry.txt"))
 
 
+def write_and_verify(path: Path, payload: bytes) -> None:
+    """Write the payload, then read it back and verify it exactly.
+
+    Verifies the written file decodes as UTF-8 to exactly one Unicode
+    code point which is the chosen emoji. A mismatch is a hard failure:
+    exit non-zero instead of silently submitting a wrong entry.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(payload)
+    actual = path.read_text(encoding="utf-8")
+    if actual != EMOJI or len(actual) != 1:
+        raise RuntimeError(
+            f"verification failed: {path} contains {actual!r}, "
+            f"expected exactly one code point {EMOJI!r}"
+        )
+
+
 def main() -> None:
     payload = EMOJI.encode("utf-8")
     last_error: Exception | None = None
     for path in OUTPUT_PATHS:
         try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(payload)
+            write_and_verify(path, payload)
             return
         except OSError as exc:  # e.g. /output not writable locally; try next
             last_error = exc
